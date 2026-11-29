@@ -17,6 +17,7 @@
       "environment": "client"
     },
     "heliosphere-grid.mixins.json",
-    "heliosphere-machine.mixins.json"
+    "heliosphere-machine.mixins.json",
+    "heliosphere-perf.mixins.json"
   ]
 }

@@ -28,4 +28,8 @@ tasks.register('prodFxTest', ClientProductionRunTask) {
     if (project.hasProperty('only')) jvmArgs.add("-Dheliosphere.test.only=${project.property('only')}")
     if (project.hasProperty('prefab')) jvmArgs.add("-Dheliosphere.test.prefab=${project.property('prefab')}")
     if (project.hasProperty('icons')) jvmArgs.add("-Dheliosphere.test.icons=${project.property('icons')}")
+    // a real save's other mods (for -Ponly=lag on a copy of a server world), and how long to sample each site
+    if (project.hasProperty('extraMods')) mods.from(fileTree(project.property('extraMods')) { include '*.jar' })
+    if (project.hasProperty('save')) jvmArgs.add("-Dheliosphere.test.save=${project.property('save')}")
+    if (project.hasProperty('seconds')) jvmArgs.add("-Dheliosphere.test.seconds=${project.property('seconds')}")
 }

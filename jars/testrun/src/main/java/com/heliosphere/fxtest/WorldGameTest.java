@@ -90,6 +90,7 @@ public class WorldGameTest implements FabricClientGameTest {
                     case "bomber" -> bomber(ctx, sp);
                     case "suitjet" -> suitJet(ctx, sp);
                     case "dmg25" -> damage25(ctx, sp);
+                    case "perf" -> perf(ctx, sp);
                     case "armor36" -> armour36(ctx, sp);
                     case "ward" -> ward(ctx, sp);
                     case "blastproof" -> blastProof(ctx, sp);
@@ -1988,6 +1989,47 @@ public class WorldGameTest implements FabricClientGameTest {
         }
         cmd(sp, "gamemode creative @a");
         server(sp, s -> player(s).setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.item.ItemStack.EMPTY));
+    }
+
+    /** The lag fixes: experience orbs clump (no experience lost); a machine still walks up to a player 30 blocks off. */
+    private void perf(ClientGameTestContext ctx, TestSingleplayerContext sp) {
+        cmd(sp, "execute in minecraft:overworld run tp @p 8300 200 8300");
+        ctx.waitTicks(60);
+        int[] total = {0};
+        double[] d0 = new double[1];
+        com.heliosphere.planets.tech.TechMob[] bot = new com.heliosphere.planets.tech.TechMob[1];
+        server(sp, s -> {
+            ServerPlayer p = player(s);
+            var l = p.level();
+            int x0 = p.getBlockX(), z0 = p.getBlockZ(), y0 = 190;
+            for (int dx = -40; dx <= 40; dx++) for (int dz = -6; dz <= 6; dz++) {
+                l.setBlockAndUpdate(new net.minecraft.core.BlockPos(x0 + dx, y0 - 1, z0 + dz), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                for (int dy = 0; dy < 5; dy++) l.setBlockAndUpdate(new net.minecraft.core.BlockPos(x0 + dx, y0 + dy, z0 + dz), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            }
+            for (int i = 0; i < 30; i++) {
+                int v = 1 + i % 7 * 3;
+                total[0] += v;
+                l.addFreshEntity(new net.minecraft.world.entity.ExperienceOrb(l, x0 + 20 + (i % 5) * 0.3, y0 + 0.2, z0 + (i / 5) * 0.3, v));
+            }
+            p.teleportTo(x0 - 30.5, y0, z0 + 0.5);
+            bot[0] = com.heliosphere.planets.tech.TechCombat.spawn(l, "security_walker", x0 + 0.5, y0, z0 + 0.5, p);
+            d0[0] = bot[0] == null ? -1 : bot[0].distanceTo(p);
+        });
+        cmd(sp, "gamemode survival @a");
+        cmd(sp, "effect give @a resistance infinite 255 true");
+        ctx.waitTicks(200);
+        server(sp, s -> {
+            ServerPlayer p = player(s);
+            var l = p.level();
+            var orbs = l.getEntitiesOfClass(net.minecraft.world.entity.ExperienceOrb.class, p.getBoundingBox().inflate(80));
+            int sum = 0;
+            for (var o : orbs) sum += o.getValue() * ((com.heliosphere.core.perf.mixin.ExperienceOrbAccess) o).heliosphere$count();
+            report.add((orbs.size() <= 3 && sum == total[0] ? "[ok] " : "[FAIL] ") + "orbs: 30 of mixed values became " + orbs.size() + ", experience " + sum + "/" + total[0]);
+            if (bot[0] != null) report.add((bot[0].distanceTo(p) < d0[0] - 10 ? "[ok] " : "[FAIL] ") + "machine closing in with throttled paths: " + String.format("%.1f -> %.1f", d0[0], bot[0].distanceTo(p)) + " blocks in 10 s");
+            if (bot[0] != null) bot[0].discard();
+        });
+        cmd(sp, "effect clear @a");
+        cmd(sp, "gamemode creative @a");
     }
 
     /** Player weapon damage x2.5 against robots on the Moon (not against players); the gun tooltip shows it. */
